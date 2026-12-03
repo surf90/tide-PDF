@@ -8,7 +8,6 @@ import {
 import type {
   MoonInfoRecord,
   SourceAnnualTideData,
-  SourceRealtimeTideData,
 } from "./types";
 
 // "error": 潮汐データを 1 件も読み込めなかった。架空のサンプル値で表を埋めない
@@ -48,7 +47,6 @@ export default function App() {
   const [month, setMonth] = useState(initial.month);
 
   const [annualData, setAnnualData] = useState<SourceAnnualTideData | null>(null);
-  const [realtimeData, setRealtimeData] = useState<SourceRealtimeTideData | null>(null);
   const [moonInfo, setMoonInfo] = useState<MoonInfoRecord[] | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");
 
@@ -58,23 +56,16 @@ export default function App() {
     async function load() {
       setLoadState("loading");
 
-      const [annual, realtime, moon] = await Promise.all([
+      const [annual, moon] = await Promise.all([
         fetchJson<SourceAnnualTideData>("./data/tidedata.json"),
-        fetchJson<SourceRealtimeTideData>("./data/tide_data.json"),
         fetchJson<MoonInfoRecord[]>(`./data/mooninfo_${year}.json`),
       ]);
 
       if (cancelled) return;
 
       setAnnualData(annual);
-      setRealtimeData(realtime);
       setMoonInfo(moon);
-
-      if (annual || realtime) {
-        setLoadState("loaded");
-      } else {
-        setLoadState("error");
-      }
+      setLoadState(annual ? "loaded" : "error");
     }
 
     load();
@@ -82,21 +73,21 @@ export default function App() {
     return () => {
       cancelled = true;
     };
+  }, [year]);
+
+  // 再読み込みで同じ月が開くようにし、PDF保存時の既定ファイル名も年月入りにする。
+  useEffect(() => {
+    window.history.replaceState(null, "", `?year=${year}&month=${month}`);
+    document.title = `${year}-${pad2(month)}-tide-table`;
   }, [year, month]);
 
   const days = useMemo(
-    () =>
-      buildMonthlyDays({
-        year,
-        month,
-        annualData,
-        realtimeData,
-        moonInfo,
-      }),
-    [year, month, annualData, realtimeData, moonInfo]
+    () => buildMonthlyDays({ year, month, annualData, moonInfo }),
+    [year, month, annualData, moonInfo]
   );
 
   const hasEvents = days.some((day) => day.allEvents.length > 0);
+  const missingMoon = days.some((day) => day.tideName === "—");
 
   const sourceLabel =
     loadState === "loading"
@@ -104,7 +95,7 @@ export default function App() {
       : loadState === "error"
         ? "潮汐データを読み込めませんでした"
         : hasEvents
-          ? "data/tidedata.json 参照"
+          ? "出典：気象庁 潮位表（湘南港）"
           : "この月の潮汐データがありません";
 
   const problem =
@@ -112,7 +103,9 @@ export default function App() {
       ? "潮汐データを読み込めませんでした。表は空欄です。時間をおいて再読み込みしてください。"
       : loadState === "loaded" && !hasEvents
         ? `${year}年${month}月の潮汐データがありません。表は空欄です。`
-        : "";
+        : loadState === "loaded" && missingMoon
+          ? `${year}年の月齢データがありません。潮回りの欄は「—」です。`
+          : "";
 
   return (
     <>
@@ -166,10 +159,11 @@ export default function App() {
       <TideMonthlyA4
         year={year}
         month={month}
-        location="湘南・茅ヶ崎周辺"
-        datumNote="基準面：観測地点の潮位基準面／単位：cm"
+        location="湘南港（茅ヶ崎周辺の目安）"
+        datumNote="基準面：潮位表基準面／単位：cm／●新月 ○満月"
         sourceLabel={sourceLabel}
         days={days}
+        ready={loadState === "loaded" && hasEvents && !missingMoon}
       />
     </>
   );

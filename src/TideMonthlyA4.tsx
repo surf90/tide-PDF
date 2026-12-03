@@ -8,6 +8,8 @@ type TideMonthlyA4Props = {
   datumNote: string;
   sourceLabel: string;
   days: TideDay[];
+  /** 潮汐と潮回りがそろい、印刷してよい状態か */
+  ready: boolean;
 };
 
 function formatEvent(event?: TideEvent) {
@@ -15,26 +17,14 @@ function formatEvent(event?: TideEvent) {
   return `${event.time} (${event.level})`;
 }
 
-function TideWave({ day }: { day: TideDay }) {
-  const events = day.allEvents.length
-    ? day.allEvents
-    : [day.low1, day.high1, day.low2, day.high2].filter(Boolean);
-
-  const values = events
-    .map((event) => event?.level)
-    .filter((v): v is number => typeof v === "number");
-
-  const min = values.length ? Math.min(...values) : 0;
-  const max = values.length ? Math.max(...values) : 160;
+// 横軸は時刻（0〜24時）、縦軸は月内の最低〜最高潮位。日どうしを比べられる。
+function TideWave({ day, min, max }: { day: TideDay; min: number; max: number }) {
   const range = Math.max(max - min, 1);
 
-  const points = events.map((event, index) => {
-    const denominator = Math.max(events.length - 1, 1);
-    const x = 4 + (index / denominator) * 52;
-    const y =
-      event && typeof event.level === "number"
-        ? 26 - ((event.level - min) / range) * 20
-        : 16;
+  const points = day.allEvents.map((event) => {
+    const [hour, minute] = event.time.split(":").map(Number);
+    const x = 2 + ((hour * 60 + minute) / 1440) * 56;
+    const y = 26 - ((event.level - min) / range) * 20;
     return `${x},${y}`;
   });
 
@@ -75,9 +65,14 @@ export default function TideMonthlyA4({
   datumNote,
   sourceLabel,
   days,
+  ready,
 }: TideMonthlyA4Props) {
+  const levels = days.flatMap((day) => day.allEvents.map((event) => event.level));
+  const min = levels.length ? Math.min(...levels) : 0;
+  const max = levels.length ? Math.max(...levels) : 160;
+
   return (
-    <main className="min-h-screen bg-neutral-200 p-4 print:bg-white print:p-0">
+    <main data-ready={ready} className="min-h-screen bg-neutral-200 p-4 print:bg-white print:p-0">
       <section
         className="
           print-page mx-auto box-border bg-white text-black shadow-xl
@@ -119,7 +114,7 @@ export default function TideMonthlyA4({
             <div className="text-right text-[6.8pt] leading-snug text-neutral-700">
               A4縦・モノクロ印刷用
               <br />
-              左25mm綴じ代対応
+              左22mm綴じ代
               <br />
               {sourceLabel}
             </div>
@@ -197,7 +192,7 @@ export default function TideMonthlyA4({
                   </td>
 
                   <td className="px-[1mm]">
-                    <TideWave day={d} />
+                    <TideWave day={d} min={min} max={max} />
                   </td>
                 </tr>
               );

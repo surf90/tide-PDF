@@ -10,20 +10,19 @@
 
 - 潮汐情報を1か月単位で紙にまとめる
 - A4一枚で見やすく、バインダー保管しやすい表にする
-- 海辺での記録・確認用に、備考欄へ手書きメモできる余白を残す
 - `chiga-log` と同じように、静的JSONを読み込んでGitHub Pagesで配信する
 
 ## 特徴
 
 - A4縦 `210mm × 297mm`
-- 左25mmの綴じ代
-- 上下20mm、右15mmの余白
+- 左22mmの綴じ代
+- 上下12mm、右12mmの余白
 - 白黒印刷向けデザイン
-- 日付、曜日、潮回り、干潮、満潮、潮位変化、備考欄を一覧表示
-- SVGによる簡易潮位変化グラフ
+- 日付、曜日、潮回り、満潮、干潮、潮位変化を一覧表示
+- SVGによる簡易潮位変化グラフ（横軸は時刻、縦軸は月内で共通）
 - `@media print` による印刷最適化
 - `lucide-react` の `Printer`, `MapPin`, `Info` を使用
-- `data/tidedata.json` と `data/tide_data.json` の読み込みに対応
+- 時刻は閲覧端末の設定に関係なく日本時間で表示
 - URL の `?year=2026&month=10` で年月を指定可能
 
 ## データの扱い
@@ -57,26 +56,34 @@
 
 `height` はメートルで保持し、画面ではcmに変換して表示します。
 
-### 直近潮汐データ: `public/data/tide_data.json`
+### 月齢・潮回りデータ: `public/data/mooninfo_YYYY.json`
 
-Stormglass等のAPI由来データを想定した形式です。
+潮回りと新月・満月は、ちがログと同じ判定結果を日ごとに持ちます。
 
 ```json
-{
-  "data": [
-    {
-      "time": "2026-05-04T09:53:00+00:00",
-      "type": "high",
-      "height": 0.36
-    }
-  ],
-  "meta": {
-    "datum": "MSL"
-  }
-}
+[
+  { "date": "2027-11-28", "age": 0.009, "phase": 0.2, "lunar_day": 1, "tide_type": "大潮", "moon": "new" }
+]
 ```
 
-年間データ `tidedata.json` が存在する場合は、そちらを優先します。
+### データの更新
+
+隣に `chiga-log` を置いた状態で実行します（外部へは通信しません）。
+
+```bash
+python scripts/sync_chiga_log.py --chiga-log ../chiga-log
+```
+
+ちがログにまだ無い年は、気象庁の潮位表テキスト（湘南港 `D8.txt`）を取得して `--jma-txt` で指定します。
+
+## 年間のPDF出力
+
+```bash
+npm run build
+node scripts/export_pdfs.mjs 2027
+```
+
+`output/pdf/` に月ごとのPDFを12ファイル書き出します（Microsoft Edge を使用）。
 
 ## セットアップ
 
@@ -91,7 +98,7 @@ npm run dev
 
 ```bash
 npm run typecheck   # TypeScript の型チェック
-npm test            # 潮回り（潮歴）の境界テスト
+npm test            # 同梱データと日本時間表示のテスト
 npm run build
 ```
 
