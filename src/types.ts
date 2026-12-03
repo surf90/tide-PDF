@@ -8,23 +8,18 @@ export type SourceTideEvent = {
 
 export type SourceAnnualTideData = Record<string, SourceTideEvent[]>;
 
-export type SourceRealtimeTideData = {
-  data?: SourceTideEvent[];
-  meta?: {
-    datum?: string;
-    station?: {
-      name?: string;
-    };
-  };
-};
+export type TideName = "大潮" | "中潮" | "小潮" | "長潮" | "若潮" | "—";
 
+export type MoonMark = "new" | "full" | undefined;
+
+/** public/data/mooninfo_YYYY.json の1日分（scripts/sync_chiga_log.py が生成） */
 export type MoonInfoRecord = {
-  time?: string;
-  phase?: number;
-  age?: number;
-  moon_age?: number;
-  phase_name?: string;
-  [key: string]: unknown;
+  date: string;
+  age: number;
+  phase: number;
+  lunar_day: number;
+  tide_type: TideName;
+  moon?: MoonMark;
 };
 
 export type TideEvent = {
@@ -32,10 +27,6 @@ export type TideEvent = {
   level: number; // centimeters
   rawTime: string;
 };
-
-export type TideName = "大潮" | "中潮" | "小潮" | "長潮" | "若潮" | "—";
-
-export type MoonMark = "new" | "full" | undefined;
 
 export type TideDay = {
   dateKey: string;
@@ -48,5 +39,4 @@ export type TideDay = {
   high2?: TideEvent;
   allEvents: Array<TideEvent & { type: TideKind }>;
   moon?: MoonMark;
-  note?: string;
 };
